@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HamPayam</title>
+
+  <style>
+    body {
+      margin:0;
+      font-family:Arial;
+      display:flex;
+      height:100vh;
+      background:#eee;
+    }
+
+    #chat {
+      flex:3;
+      display:flex;
+      flex-direction:column;
+    }
+
+    #messages {
+      flex:1;
+      overflow:auto;
+      padding:10px;
+    }
+
+    .msg {
+      background:white;
+      margin:5px;
+      padding:8px;
+      border-radius:8px;
+    }
+
+    #inputBox {
+      display:flex;
+      padding:10px;
+    }
+
+    #inputBox input {
+      flex:1;
+      padding:10px;
+    }
+
+    #side {
+      flex:1;
+      background:white;
+      padding:10px;
+      overflow:auto;
+    }
+
+    .userCard {
+      display:flex;
+      align-items:center;
+      padding:8px;
+      margin:5px 0;
+      background:#f1f1f1;
+      border-radius:8px;
+      cursor:pointer;
+    }
+
+    .userCard img {
+      width:35px;
+      height:35px;
+      border-radius:50%;
+      margin-right:10px;
+    }
+
+    .bio {
+      font-size:11px;
+      color:gray;
+    }
+
+    /* LOGIN */
+    #login {
+      position:fixed;
+      width:100%;
+      height:100%;
+      background:#222;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      align-items:center;
+      color:white;
+    }
+
+    #login input {
+      margin:5px;
+      padding:10px;
+      width:200px;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <h2>ورود</h2>
+  <input id="name" placeholder="اسم"/>
+  <input id="bio" placeholder="بیو (اختیاری)"/>
+  <input id="avatar" placeholder="لینک عکس (اختیاری)"/>
+  <button onclick="login()">ورود</button>
+</div>
+
+<!-- CHAT -->
+<div id="chat">
+
+  <div id="messages"></div>
+
+  <div id="inputBox">
+    <input id="msg" placeholder="پیام..."/>
+    <button onclick="send()">ارسال</button>
+  </div>
+
+</div>
+
+<!-- USERS -->
+<div id="side">
+  <h3>🟢 کاربران</h3>
+  <div id="users"></div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
