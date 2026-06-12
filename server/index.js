@@ -41,30 +41,25 @@ function saveMsgs() {
   fs.writeFileSync(MSG_FILE, JSON.stringify(messages, null, 2));
 }
 
-/* REGISTER */
+/* ===== REGISTER ===== */
 app.post("/register", (req, res) => {
   const { name, email, password, bio, avatar } = req.body;
 
   if (!email || !password || !name) {
-    return res.json({ ok: false, msg: "همه فیلدهای مهم را پر کنید" });
+    return res.json({ ok: false, msg: "همه فیلدها لازم است" });
   }
 
   if (users[email]) {
-    return res.json({ ok: false, msg: "این ایمیل قبلاً ثبت شده" });
+    return res.json({ ok: false, msg: "ایمیل قبلاً ثبت شده" });
   }
 
-  users[email] = {
-    name,
-    password,
-    bio: bio || "",
-    avatar: avatar || ""
-  };
-
+  users[email] = { name, password, bio, avatar };
   saveUsers();
+
   res.json({ ok: true });
 });
 
-/* LOGIN */
+/* ===== LOGIN ===== */
 app.post("/login", (req, res) => {
   const { email, password } = req.body;
 
@@ -75,7 +70,7 @@ app.post("/login", (req, res) => {
   res.json({ ok: true, name: users[email].name });
 });
 
-/* FORGOT PASSWORD */
+/* ===== FORGOT PASSWORD ===== */
 app.post("/forgot", (req, res) => {
   const { email } = req.body;
 
@@ -89,11 +84,12 @@ app.post("/forgot", (req, res) => {
   });
 });
 
-/* SOCKET */
+/* ===== SOCKET CHAT ===== */
 let online = {};
 
 io.on("connection", (socket) => {
 
+  // ورود کاربر
   socket.on("login", (name) => {
     online[socket.id] = name;
 
@@ -106,7 +102,9 @@ io.on("connection", (socket) => {
     socket.emit("chat_history", history);
   });
 
+  // ارسال پیام خصوصی
   socket.on("send", (data) => {
+
     const msg = {
       from: data.from,
       to: data.to,
@@ -117,9 +115,18 @@ io.on("connection", (socket) => {
     messages.push(msg);
     saveMsgs();
 
-    io.emit("message", msg);
+    // فقط برای فرستنده و گیرنده
+    for (let id in online) {
+      if (
+        online[id] === data.to ||
+        online[id] === data.from
+      ) {
+        io.to(id).emit("message", msg);
+      }
+    }
   });
 
+  // قطع اتصال
   socket.on("disconnect", () => {
     delete online[socket.id];
     io.emit("users", Object.values(online));
