@@ -1,129 +1,105 @@
 <!DOCTYPE html>
-<html lang="fa">
+<html>
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>HamPayam</title>
+<meta charset="UTF-8">
+<title>Chat</title>
 
-  <style>
-    body {
-      margin:0;
-      font-family:Arial;
-      display:flex;
-      height:100vh;
-      background:#eee;
-    }
+<style>
+body{margin:0;background:#0f172a;color:white;font-family:Arial}
 
-    #chat {
-      flex:3;
-      display:flex;
-      flex-direction:column;
-    }
+.app{display:flex;height:100vh}
 
-    #messages {
-      flex:1;
-      overflow:auto;
-      padding:10px;
-    }
+.left{width:30%;background:#111827;padding:10px}
 
-    .msg {
-      background:white;
-      margin:5px;
-      padding:8px;
-      border-radius:8px;
-    }
+.right{flex:1;display:flex;flex-direction:column}
 
-    #inputBox {
-      display:flex;
-      padding:10px;
-    }
+#msgs{flex:1;overflow:auto;padding:10px}
 
-    #inputBox input {
-      flex:1;
-      padding:10px;
-    }
+input{padding:10px;flex:1}
 
-    #side {
-      flex:1;
-      background:white;
-      padding:10px;
-      overflow:auto;
-    }
+button{padding:10px;background:green;color:white;border:none}
 
-    .userCard {
-      display:flex;
-      align-items:center;
-      padding:8px;
-      margin:5px 0;
-      background:#f1f1f1;
-      border-radius:8px;
-      cursor:pointer;
-    }
-
-    .userCard img {
-      width:35px;
-      height:35px;
-      border-radius:50%;
-      margin-right:10px;
-    }
-
-    .bio {
-      font-size:11px;
-      color:gray;
-    }
-
-    /* LOGIN */
-    #login {
-      position:fixed;
-      width:100%;
-      height:100%;
-      background:#222;
-      display:flex;
-      flex-direction:column;
-      justify-content:center;
-      align-items:center;
-      color:white;
-    }
-
-    #login input {
-      margin:5px;
-      padding:10px;
-      width:200px;
-    }
-  </style>
+.user{padding:8px;background:#222;margin:5px;cursor:pointer}
+</style>
 </head>
-
 <body>
 
-<!-- LOGIN -->
-<div id="login">
-  <h2>ورود</h2>
-  <input id="name" placeholder="اسم"/>
-  <input id="bio" placeholder="بیو (اختیاری)"/>
-  <input id="avatar" placeholder="لینک عکس (اختیاری)"/>
-  <button onclick="login()">ورود</button>
+<div class="app">
+
+<div class="left">
+<h3>کاربران آنلاین</h3>
+<div id="users"></div>
 </div>
 
-<!-- CHAT -->
-<div id="chat">
+<div class="right">
 
-  <div id="messages"></div>
+<div id="msgs"></div>
 
-  <div id="inputBox">
-    <input id="msg" placeholder="پیام..."/>
-    <button onclick="send()">ارسال</button>
-  </div>
+<div style="display:flex">
+<input id="msg">
+<button onclick="send()">ارسال</button>
+</div>
 
 </div>
 
-<!-- USERS -->
-<div id="side">
-  <h3>🟢 کاربران</h3>
-  <div id="users"></div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
-<script src="app.js"></script>
+<script>
+const socket = io();
+
+const myName = localStorage.getItem("name");
+socket.emit("login", myName);
+
+let target = null;
+
+socket.on("users", users=>{
+  const div=document.getElementById("users");
+  div.innerHTML="";
+
+  users.forEach(u=>{
+    if(u===myName) return;
+
+    const el=document.createElement("div");
+    el.className="user";
+    el.innerText=u;
+
+    el.onclick=()=>target=u;
+
+    div.appendChild(el);
+  });
+});
+
+function send(){
+  if(!target) return;
+
+  socket.emit("send",{
+    from:myName,
+    to:target,
+    text:document.getElementById("msg").value
+  });
+
+  document.getElementById("msg").value="";
+}
+
+socket.on("message", msg=>{
+  const div=document.getElementById("msgs");
+  const el=document.createElement("div");
+  el.innerText = msg.from + ": " + msg.text;
+  div.appendChild(el);
+});
+
+socket.on("chat_history", msgs=>{
+  const div=document.getElementById("msgs");
+  div.innerHTML="";
+
+  msgs.forEach(m=>{
+    const el=document.createElement("div");
+    el.innerText = m.from + ": " + m.text;
+    div.appendChild(el);
+  });
+});
+</script>
 
 </body>
 </html>

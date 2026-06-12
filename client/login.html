@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>HamPayam Login</title>
+
+<style>
+body{
+  background:#0f172a;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+}
+
+.box{
+  margin-top:50px;
+}
+
+input{
+  padding:10px;
+  margin:5px;
+  width:250px;
+}
+
+button{
+  padding:10px;
+  background:green;
+  color:white;
+  border:none;
+}
+</style>
+</head>
+<body>
+
+<div class="box">
+
+<h2>HamPayam</h2>
+
+<h3>ثبت‌نام</h3>
+<input id="name" placeholder="اسم"><br>
+<input id="email" placeholder="ایمیل"><br>
+<input id="password" type="password" placeholder="رمز"><br>
+<input id="bio" placeholder="بیو"><br>
+<input id="avatar" placeholder="عکس (اختیاری)"><br>
+
+<button onclick="register()">ثبت‌نام</button>
+
+<hr>
+
+<h3>ورود</h3>
+<input id="lemail" placeholder="ایمیل"><br>
+<input id="lpassword" type="password" placeholder="رمز"><br>
+
+<button onclick="login()">ورود</button>
+
+<hr>
+
+<h3>فراموشی رمز</h3>
+<input id="femail" placeholder="ایمیل"><br>
+<button onclick="forgot()">دریافت رمز</button>
+
+</div>
+
+<script>
+function register(){
+  fetch("/register",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      name,email,password,bio,avatar
+    })
+  }).then(r=>r.json()).then(d=>{
+    alert(d.msg || "ثبت شد");
+    if(d.ok){
+      localStorage.setItem("name", name.value);
+      window.location="/index.html";
+    }
+  });
+}
+
+function login(){
+  fetch("/login",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      email:lemail.value,
+      password:lpassword.value
+    })
+  }).then(r=>r.json()).then(d=>{
+    if(d.ok){
+      localStorage.setItem("name", d.name);
+      window.location="/index.html";
+    } else alert(d.msg);
+  });
+}
+
+function forgot(){
+  fetch("/forgot",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({email:femail.value})
+  }).then(r=>r.json()).then(d=>{
+    alert(d.msg);
+  });
+}
+</script>
+
+</body>
+</html>

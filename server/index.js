@@ -1,115 +1,131 @@
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
-const mongoose = require("mongoose");
+const fs = require("fs");
+const path = require("path");
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.static("client"));
-
-/* =========================
-   PORT (مهم برای آنلاین شدن)
-========================= */
 const PORT = process.env.PORT || 3000;
 
-/* =========================
-   MongoDB (اختیاری ولی آماده)
-========================= */
-mongoose.connect("mongodb://127.0.0.1:27017/hampayam")
-  .then(() => console.log("MongoDB connected"))
-  .catch(err => console.log("MongoDB error:", err));
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "../client")));
 
-const userSchema = new mongoose.Schema({
-  name: String,
-  bio: String,
-  avatar: String
+app.get("/", (req, res) => {
+  res.redirect("/login.html");
 });
 
-const messageSchema = new mongoose.Schema({
-  user: String,
-  text: String,
-  time: String
+const USERS_FILE = "users.json";
+const MSG_FILE = "messages.json";
+
+function load(file) {
+  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file));
+  return {};
+}
+
+function loadMsgs() {
+  if (fs.existsSync(MSG_FILE)) return JSON.parse(fs.readFileSync(MSG_FILE));
+  return [];
+}
+
+let users = load(USERS_FILE);
+let messages = loadMsgs();
+
+function saveUsers() {
+  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2));
+}
+
+function saveMsgs() {
+  fs.writeFileSync(MSG_FILE, JSON.stringify(messages, null, 2));
+}
+
+/* REGISTER */
+app.post("/register", (req, res) => {
+  const { name, email, password, bio, avatar } = req.body;
+
+  if (!email || !password || !name) {
+    return res.json({ ok: false, msg: "همه فیلدهای مهم را پر کنید" });
+  }
+
+  if (users[email]) {
+    return res.json({ ok: false, msg: "این ایمیل قبلاً ثبت شده" });
+  }
+
+  users[email] = {
+    name,
+    password,
+    bio: bio || "",
+    avatar: avatar || ""
+  };
+
+  saveUsers();
+  res.json({ ok: true });
 });
 
-const User = mongoose.model("User", userSchema);
-const Message = mongoose.model("Message", messageSchema);
+/* LOGIN */
+app.post("/login", (req, res) => {
+  const { email, password } = req.body;
 
-/* =========================
-   USERS ONLINE
-========================= */
-let onlineUsers = {}; // socket.id -> user object
+  if (!users[email] || users[email].password !== password) {
+    return res.json({ ok: false, msg: "ایمیل یا رمز اشتباه است" });
+  }
+
+  res.json({ ok: true, name: users[email].name });
+});
+
+/* FORGOT PASSWORD */
+app.post("/forgot", (req, res) => {
+  const { email } = req.body;
+
+  if (!users[email]) {
+    return res.json({ ok: false, msg: "کاربر پیدا نشد" });
+  }
+
+  res.json({
+    ok: true,
+    msg: "رمز شما: " + users[email].password
+  });
+});
+
+/* SOCKET */
+let online = {};
 
 io.on("connection", (socket) => {
 
-  /* LOGIN */
-  socket.on("login", async (data) => {
-    const { name, bio, avatar } = data;
+  socket.on("login", (name) => {
+    online[socket.id] = name;
 
-    const user = {
-      name,
-      bio: bio || "سلام 👋",
-      avatar: avatar || "https://i.imgur.com/6VBx3io.png"
-    };
+    io.emit("users", Object.values(online));
 
-    onlineUsers[socket.id] = user;
-
-    // ذخیره کاربر
-    await User.updateOne(
-      { name },
-      user,
-      { upsert: true }
+    const history = messages.filter(
+      m => m.from === name || m.to === name
     );
 
-    io.emit("onlineUsers", Object.values(onlineUsers));
-
-    // ارسال پیام‌های قبلی
-    const msgs = await Message.find().sort({ _id: 1 });
-    socket.emit("loadMessages", msgs);
+    socket.emit("chat_history", history);
   });
 
-  /* SEND MESSAGE */
-  socket.on("sendMessage", async (text) => {
-    const user = onlineUsers[socket.id];
-    if (!user) return;
+  socket.on("send", (data) => {
+    const msg = {
+      from: data.from,
+      to: data.to,
+      text: data.text,
+      time: Date.now()
+    };
 
-    const msg = new Message({
-      user: user.name,
-      text,
-      time: new Date().toLocaleTimeString()
-    });
+    messages.push(msg);
+    saveMsgs();
 
-    await msg.save();
-
-    io.emit("newMessage", msg);
+    io.emit("message", msg);
   });
 
-  /* PRIVATE MESSAGE */
-  socket.on("privateMessage", ({ to, text }) => {
-    const from = onlineUsers[socket.id];
-
-    for (let id in onlineUsers) {
-      if (onlineUsers[id].name === to) {
-        io.to(id).emit("privateMessage", {
-          from: from.name,
-          text,
-          time: new Date().toLocaleTimeString()
-        });
-      }
-    }
-  });
-
-  /* DISCONNECT */
   socket.on("disconnect", () => {
-    delete onlineUsers[socket.id];
-    io.emit("onlineUsers", Object.values(onlineUsers));
+    delete online[socket.id];
+    io.emit("users", Object.values(online));
   });
 });
 
-/* =========================
-   START SERVER
-========================= */
 server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log("Server running on " + PORT);
 });

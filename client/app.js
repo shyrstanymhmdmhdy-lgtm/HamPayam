@@ -1,54 +1,56 @@
 const socket = io();
 
-let username = null;
+const myName = localStorage.getItem("name");
+socket.emit("login", myName);
 
-function login() {
-  const name = document.getElementById("name").value;
-  const bio = document.getElementById("bio").value;
-  const avatar = document.getElementById("avatar").value;
+let selected = null;
 
-  username = name;
+socket.on("users",(users)=>{
+  const div=document.getElementById("users");
+  div.innerHTML="";
 
-  socket.emit("login", { name, bio, avatar });
+  users.forEach(u=>{
+    if(u===myName) return;
 
-  document.getElementById("login").style.display = "none";
-}
+    const el=document.createElement("div");
+    el.innerText=u;
 
-// ارسال پیام
-function send() {
-  const text = document.getElementById("msg").value;
-  if (!text) return;
+    el.onclick=()=>{
+      selected=u;
+      document.getElementById("chatHeader").innerText="چت با "+u;
+    };
 
-  socket.emit("sendMessage", text);
-
-  document.getElementById("msg").value = "";
-}
-
-// پیام‌ها
-socket.on("newMessage", (msg) => {
-  const div = document.createElement("div");
-  div.className = "msg";
-  div.innerHTML = `<b>${msg.user}</b>: ${msg.text}`;
-  document.getElementById("messages").appendChild(div);
+    div.appendChild(el);
+  });
 });
 
-// کاربران آنلاین
-socket.on("onlineUsers", (users) => {
-  const box = document.getElementById("users");
-  box.innerHTML = "";
+function sendMessage(){
+  const msg=document.getElementById("msgInput").value;
+  if(!msg || !selected) return;
 
-  users.forEach(u => {
-    const div = document.createElement("div");
-    div.className = "userCard";
+  socket.emit("private_message",{
+    from:myName,
+    to:selected,
+    message:msg
+  });
 
-    div.innerHTML = `
-      <img src="${u.avatar}" />
-      <div>
-        <b>${u.name}</b>
-        <div class="bio">${u.bio}</div>
-      </div>
-    `;
+  document.getElementById("msgInput").value="";
+}
 
-    box.appendChild(div);
+socket.on("private_message",(msg)=>{
+  const div=document.getElementById("messages");
+  const el=document.createElement("div");
+  el.innerText=msg.from+": "+msg.message;
+  div.appendChild(el);
+});
+
+socket.on("chat_history",(msgs)=>{
+  const div=document.getElementById("messages");
+  div.innerHTML="";
+
+  msgs.forEach(m=>{
+    const el=document.createElement("div");
+    el.innerText=m.from+": "+m.message;
+    div.appendChild(el);
   });
 });
